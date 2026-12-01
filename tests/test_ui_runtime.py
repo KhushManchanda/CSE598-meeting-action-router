@@ -135,3 +135,17 @@ def test_live_clients_use_explicit_configuration_without_global_client(monkeypat
     assert calls["composio"]["api_key"] == "fictional-composio"
     assert tools["trello"].list_id == "test-list"
     assert all(tool._client is composio_client for tool in tools.values())
+
+
+@pytest.mark.parametrize(("body", "expected"), [
+    ({"error": {"code": "insufficient_quota"}}, "no available API quota"),
+    ({"message": "Rate limit on tokens per min"}, "tokens-per-minute limit"),
+    ({"message": "private diagnostic details"}, "HTTP 429"),
+])
+def test_limit_errors_show_actionable_categories_without_raw_details(body, expected):
+    from ui.runtime import _model_limit_message
+    error = RuntimeError("private diagnostic details")
+    error.body = body
+    message = _model_limit_message(error)
+    assert expected in message
+    assert "private diagnostic details" not in message

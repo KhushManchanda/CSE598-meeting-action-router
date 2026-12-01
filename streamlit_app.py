@@ -9,7 +9,6 @@ import csv
 import json
 from collections import defaultdict
 from datetime import date, datetime
-from html import escape
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -21,10 +20,10 @@ from ui.runtime import CONFIG_NAMES, MODES, ROOT, RUNS, RunController, RunReques
 st.set_page_config(page_title="Action Router · Meeting workspace", page_icon="↗", layout="wide")
 st.markdown("""<style>
 html,body,[class*="css"],.stApp{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
-.stApp{background:#f6f7f9;color:#192b3c;}
+.stApp{background:#faf9f5;color:#1e302b;}
 [data-testid="stSidebar"]{background:#fff;border-right:1px solid #e3e8ed;}
-.block-container{max-width:1240px;padding-top:2.6rem;padding-bottom:4rem;}
-h1{font-size:2.35rem!important;letter-spacing:-.07rem;font-weight:700!important;}
+.block-container{max-width:1040px;padding-top:2.6rem;padding-bottom:4rem;}
+h1{font-family:Georgia,serif!important;font-size:clamp(2rem,4vw,3.2rem)!important;letter-spacing:-.07rem;font-weight:700!important;}
 h2{font-size:1.45rem!important;letter-spacing:-.03rem;}
 h3{font-size:1.05rem!important;}
 [data-testid="stMetric"]{background:white;border:1px solid #e3e8ed;border-radius:12px;padding:16px;}
@@ -62,11 +61,12 @@ if "next_page" in st.session_state:
 
 with st.sidebar:
     st.markdown('<div class="brand"><span class="brand-icon">↗</span>Action Router</div>', unsafe_allow_html=True)
-    st.caption("GROUP 30 · MEETING WORKSPACE")
+    st.caption("Meeting workspace")
     page = st.radio("Workspace", ["New meeting", "Current run", "Approved Trello cards", "Run history", "Evaluation", "Connections"],
+                    format_func=lambda name: {"Current run": "Review inbox", "Run history": "Past meetings", "Evaluation": "Project benchmarks"}.get(name, name),
                     key="workspace_nav", label_visibility="collapsed")
     st.divider()
-    mode = st.selectbox("Runtime", MODES, key="runtime_mode", disabled=running())
+    mode = st.selectbox("Workspace mode", MODES, index=2, format_func=lambda value: dict(zip(MODES, ["Guided example", "Preview with AI", "Connected apps"]))[value], key="runtime_mode", disabled=running())
     if mode == MODES[0]:
         st.caption("Scripted model · simulated tools\n\nNo API keys or paid requests.")
     elif mode == MODES[1]:
@@ -74,18 +74,15 @@ with st.sidebar:
     else:
         st.caption("Real OpenAI reasoning · connected accounts. Each write needs your approval.")
     if mode != MODES[0]:
-        st.checkbox("Allow this app to read local .env for API runs", key="allow_local_config", disabled=running())
+        st.checkbox("Allow access to my local API configuration", key="allow_local_config", disabled=running())
         with st.expander("What configuration is used?"):
             st.write("Only this repository’s .env is read when you start an API run or check connections. Values remain on this local server; keys are never shown or saved in run exports.")
             st.code(", ".join(CONFIG_NAMES), language=None)
-    st.divider()
-    st.caption("HUMAN REVIEW FIRST")
-    st.caption("Source evidence stays beside every proposal. Gmail creates drafts only.")
-    st.markdown('<div class="footnote">Local workspace · America/Phoenix<br>CLI and original datasets remain available.</div>', unsafe_allow_html=True)
 
 
 def samples():
     choices = {
+        "Capstone presentation prep · All three apps": ("data/demo/arjun_google/final_rehearsal.txt", "data/demo/arjun_google/roster.json", "2026-11-30"),
         "Trello checklist · Live demo": ("data/demo/arjun_trello/transcript_full_run.txt", "data/demo/arjun_trello/roster.json", "2026-11-03"),
         "Calendar rehearsal · Live demo": ("data/demo/arjun_google/calendar.txt", "data/demo/arjun_google/roster.json", "2026-11-03"),
         "Gmail agenda · Live demo": ("data/demo/arjun_google/gmail.txt", "data/demo/arjun_google/roster.json", "2026-11-03"),
@@ -99,17 +96,15 @@ def samples():
 
 
 def new_meeting():
-    st.markdown('<div class="eyebrow">MEETING WORKSPACE / NEW MEETING</div>', unsafe_allow_html=True)
-    st.title("Review your meeting actions")
-    st.write("Bring the conversation. Review the commitments. Follow through in the right tools.")
-    st.markdown('<div class="stepbar"><span class="step active">01 · Set up meeting</span><span class="step">02 · Review actions</span><span class="step">03 · Verify results</span></div>', unsafe_allow_html=True)
+    st.title("Turn meeting notes into follow-ups")
+    st.write("Add the conversation, then choose which tasks, events, and email drafts to create.")
     offline = mode == MODES[0]
     if offline:
         title, text, roster, meeting_date = "Weekly project sync", demo.TRANSCRIPT, demo.ROSTER, demo.MEETING_DATE
         source_key = "offline"
         st.info("Offline walkthrough: three scripted proposals exercise the real validation, approval, ledger, and mock-tool pipeline. Choose an OpenAI mode to process your own transcript.")
     else:
-        source = st.radio("Transcript source", ["Built-in meeting", "Upload .txt", "Paste transcript"], horizontal=True)
+        source = st.radio("Transcript source", ["Paste transcript", "Upload .txt", "Built-in meeting"], horizontal=True)
         if source == "Built-in meeting":
             options = samples()
             label = st.selectbox("Choose a meeting", list(options))
@@ -129,7 +124,8 @@ def new_meeting():
                         source_key += upload.name
                     except UnicodeDecodeError:
                         st.error("Upload a UTF-8 text file.")
-            roster_upload = st.file_uploader("Participant roster JSON (optional)", type=["json"])
+            with st.expander("Import a saved participant list"):
+                roster_upload = st.file_uploader("Participant roster JSON (optional)", type=["json"])
             if roster_upload:
                 try:
                     roster = json.loads(roster_upload.getvalue())
@@ -146,29 +142,30 @@ def new_meeting():
         with right:
             meeting_day = st.date_input("Meeting date", value=date.fromisoformat(meeting_date),
                                         disabled=offline, key=f"date_{source_key}")
-        st.subheader("Conversation")
+        st.subheader("Meeting notes")
         transcript = st.text_area("Transcript", value=text, height=260, disabled=offline,
                                   key=f"transcript_{source_key}", help="One speaker turn per line: Name: utterance.")
-        st.subheader("People and identities")
-        st.caption("Names and aliases identify the owner. Real email addresses and Trello member IDs are needed for live actions; synthetic rosters use placeholders.")
+        st.subheader("Who was in the meeting?")
+        st.caption("Add an email for invitations and drafts, or a Trello member ID to assign a card.")
         table = [{"name": p.get("name", ""), "aliases": ", ".join(p.get("aliases") or []) if isinstance(p.get("aliases"), list) else p.get("aliases", ""),
                   "email": p.get("email", ""), "trello_member_id": p.get("trello_member_id", "")} for p in roster]
         edited_roster = st.data_editor(table, num_rows="fixed" if offline else "dynamic", disabled=offline,
             key=f"roster_{source_key}", use_container_width=True, hide_index=True,
             column_config={"name": "Name", "aliases": "Aliases (comma-separated)", "email": "Email", "trello_member_id": "Trello member ID"})
-        budget = st.number_input("Execution attempt budget", min_value=1, max_value=200, value=40,
+        with st.expander("Advanced settings"):
+            budget = st.number_input("Execution attempt budget", min_value=1, max_value=200, value=40,
                                  help="The backend counts creation attempts. Resolver calls and read-backs are excluded, and a retry sequence can exceed the remaining budget.")
         live_confirmed = True
         if mode == MODES[2]:
-            live_confirmed = st.checkbox("Use my connected test accounts. I will approve each proposed write.")
+            live_confirmed = st.checkbox("Use my connected apps for the follow-ups I approve.")
             st.caption("Calendar defaults to 10:00–10:30 and Trello to 17:00 for date-only deadlines, in America/Phoenix. Gmail drafts are never sent.")
-        start = st.form_submit_button("Extract actions →", type="primary", disabled=running(), use_container_width=True)
+        start = st.form_submit_button("Find follow-ups", type="primary", disabled=running(), use_container_width=True)
     if running():
-        st.caption("A run is already active. Continue its review in Current run.")
+        st.caption("A run is already active. Open Review inbox to continue.")
     if start:
         try:
             if not live_confirmed:
-                raise ValueError("Confirm use of your connected test accounts before starting a live run.")
+                raise ValueError("Confirm use of your connected apps before finding follow-ups.")
             config = {} if offline else read_local_config(st.session_state.get("allow_local_config", False))
             controller = RunController(RunRequest(name, transcript, meeting_day.isoformat(), list(edited_roster), mode, int(budget)), config)
             controller.start()
@@ -184,40 +181,51 @@ def metrics(state):
     verified = sum(a["state"] == "verified" for a in actions)
     escalated = sum(a["state"] == "escalated" for a in actions)
     rejected = sum(a["state"] == "rejected" for a in actions)
-    cols = st.columns(4)
-    for col, label, value in zip(cols, ["Actions found", "Verified", "Needs follow-up", "Model cost"],
-                                 [len(actions), verified, escalated, f"${state.get('cost', 0):.6f}"]):
+    cols = st.columns(3)
+    for col, label, value in zip(cols, ["Follow-ups", "Verified", "Needs follow-up"],
+                                 [len(actions), verified, escalated]):
         col.metric(label, value)
     if rejected:
         st.caption(f"{rejected} action(s) rejected without execution.")
 
 
 def review_form(controller, pending):
-    st.subheader("Ready for your review")
+    st.caption({"trello_task": "Trello card", "calendar_event": "Calendar event", "email_draft": "Gmail draft"}[pending["tool"]])
+    st.subheader(pending["task"])
     st.caption("Nothing is executed until you approve. Edits are checked again before execution.")
     if pending.get("changed_fields"):
         st.warning("The retry changed these fields: " + ", ".join(pending["changed_fields"]) + ". Review the updated proposal.")
     left, right = st.columns([1.35, 1])
     with right:
         with st.container(border=True):
-            st.markdown("**Source evidence**")
+            st.markdown("**From the meeting**")
             ids = pending["evidence_utterance_ids"]
             for utterance in pending["evidence"]:
-                st.caption(f"{utterance['id']} · {utterance['speaker']}" + (" · cited" if utterance["id"] in ids else ""))
+                if utterance["id"] not in ids:
+                    continue
+                st.caption(utterance["speaker"])
                 st.write(utterance["text"])
             if pending.get("notes"):
                 st.caption(pending["notes"])
     with left:
+        st.write(f"Assigned to **{pending['owner']}**")
+        if pending.get("due"):
+            timing = {"calendar_event": " · 10:00–10:30 AM Phoenix", "trello_task": " · 5:00 PM Phoenix"}.get(pending["tool"], "")
+            st.write(f"{pending['due']}{timing}")
+        if pending.get("attendees_or_recipients"):
+            st.write("For " + ", ".join(pending["attendees_or_recipients"]))
+        st.text(pending["description"])
         with st.form(f"review_{pending['id']}_{pending['review_number']}"):
-            task = st.text_input("Subject / task title", pending["task"])
-            owners = [p["name"] for p in controller.request.roster]
-            owner = st.selectbox("Responsible owner", owners, index=owners.index(pending["owner"]) if pending["owner"] in owners else 0)
-            destinations = ["trello_task", "calendar_event", "email_draft"]
-            tool = st.selectbox("Destination", destinations, index=destinations.index(pending["tool"]),
-                                format_func=lambda value: {"trello_task": "Trello task", "calendar_event": "Calendar event", "email_draft": "Gmail draft"}[value])
-            due = st.text_input("Due date (YYYY-MM-DD, optional)", pending.get("due") or "")
-            recipients = st.text_input("Attendee / recipient emails (comma-separated)", ", ".join(pending["attendees_or_recipients"]))
-            body = st.text_area("Email body / description", pending["description"], height=210)
+            with st.expander("Edit follow-up"):
+                task = st.text_input("Subject / task title", pending["task"])
+                owners = [p["name"] for p in controller.request.roster]
+                owner = st.selectbox("Responsible owner", owners, index=owners.index(pending["owner"]) if pending["owner"] in owners else 0)
+                destinations = ["trello_task", "calendar_event", "email_draft"]
+                tool = st.selectbox("Destination", destinations, index=destinations.index(pending["tool"]),
+                                    format_func=lambda value: {"trello_task": "Trello task", "calendar_event": "Calendar event", "email_draft": "Gmail draft"}[value])
+                due = st.text_input("Due date (YYYY-MM-DD, optional)", pending.get("due") or "")
+                recipients = st.text_input("Attendee / recipient emails (comma-separated)", ", ".join(pending["attendees_or_recipients"]))
+                body = st.text_area("Email body / description", pending["description"], height=210)
             approve_col, reject_col = st.columns(2)
             approve = approve_col.form_submit_button("Approve action", type="primary", use_container_width=True)
             reject = reject_col.form_submit_button("Reject action", use_container_width=True)
@@ -239,11 +247,17 @@ def action_results(state):
     escalations = {item["id"]: item for item in (state.get("report") or {}).get("escalated", [])}
     if not actions:
         return
-    st.subheader("Action ledger")
+    st.subheader("Meeting follow-ups")
     for row in actions:
         item = {**row, **reviewed.get(row["id"], {}), "state": row["state"]}
-        with st.expander(f"{item['state'].replace('_', ' ').title()} · {item.get('task') or 'Untitled action'}"):
-            st.write(f"**Owner:** {item.get('owner') or 'Unresolved'} · **Destination:** {item.get('tool') or 'Unresolved'} · **Due:** {item.get('due') or 'Not specified'}")
+        if state.get("pending") and state["pending"]["id"] == row["id"]:
+            continue
+        with st.container(border=True):
+            destination = {"trello_task": "Trello", "calendar_event": "Google Calendar", "email_draft": "Gmail"}.get(item.get("tool"), "Follow-up")
+            status = {"verified": "Verified", "escalated": "Needs follow-up", "rejected": "Skipped"}.get(row["state"], "In progress")
+            st.caption(f"{destination}  ·  {status}")
+            st.subheader(item.get("task") or "Untitled action")
+            st.write(f"**Owner:** {item.get('owner') or 'Unresolved'} · **Due:** {item.get('due') or 'Not specified'}")
             if item.get("description"):
                 st.write(item["description"])
             if row.get("escalation_reason") or row.get("execution_error"):
@@ -261,12 +275,13 @@ def action_results(state):
                         st.link_button("Open Gmail drafts", "https://mail.google.com/mail/u/0/#drafts")
                     elif item.get("tool") == "calendar_event":
                         st.link_button("Open Google Calendar", "https://calendar.google.com/")
-                st.json(record)
+                with st.expander("Verification details"):
+                    st.json(record)
 
 
 def run_view():
     controller = active_controller()
-    st.markdown('<div class="eyebrow">MEETING WORKSPACE / REVIEW & RESULTS</div>', unsafe_allow_html=True)
+
     if not controller:
         st.title("Your review queue")
         st.info("Start a meeting to extract and review its actions.")
@@ -274,28 +289,29 @@ def run_view():
         return
     initial = controller.snapshot()
     st.title(initial["title"])
-    st.caption(f"{initial['mode']} · Meeting {controller.request.meeting_date} · {controller.id}")
+    st.caption(f"{initial['mode']} · Meeting {controller.request.meeting_date}")
 
     @st.fragment(run_every=1 if running(controller) else None)
     def live_panel():
         state = controller.snapshot()
-        metrics(state)
-        st.markdown(f'<div class="stepbar"><span class="step active">{escape(state["stage"])}</span><span class="step">{state["model_calls"]} model calls · {state["tokens"]} tokens</span></div>', unsafe_allow_html=True)
+        if state["status"] == "complete":
+            metrics(state)
         if state["mode"] == MODES[0]:
             st.caption("Offline walkthrough · all model responses are scripted and all writes are simulated.")
         if state.get("pending"):
             review_form(controller, state["pending"])
         elif state["status"] == "running":
-            st.info("The agent is working. This page updates automatically.")
+            st.info(state["stage"] + "…")
         elif state["status"] == "complete":
             st.success("Review complete. Verified actions and anything needing follow-up are recorded below.")
         if state.get("error"):
             st.error(state["error"])
         action_results(state)
-        if state.get("report"):
-            st.download_button("Download JSON report", json.dumps(state["report"], indent=2),
+        with st.expander("Technical details"):
+            st.caption(f"{state['model_calls']} model calls · {state['tokens']} tokens · ${state['cost']:.6f}")
+            if state.get("report"):
+                st.download_button("Download JSON report", json.dumps(state["report"], indent=2),
                                file_name=f"{controller.id}_report.json", mime="application/json")
-        with st.expander("Execution trace"):
             st.caption("Model calls, review decisions, and tool outcomes. Key values are redacted.")
             if state["events"]:
                 st.json(state["events"])
@@ -321,7 +337,7 @@ def approved_cards_view():
             st.subheader(card["title"])
             status = "Verified" if card["verified"] else "Needs follow-up"
             st.write(f"{status} · {card['owner'] or 'Unassigned'} · Due {card['due'] or 'unspecified'}")
-            st.caption(f"{card['meeting']} · {card['mode']} · {card['run_id']}")
+            st.caption(f"{card['meeting']} · {card['mode']}")
             if card["reason"] and not card["verified"]:
                 st.write(card["reason"])
             if card["url"]:
@@ -330,8 +346,8 @@ def approved_cards_view():
 
 def history_view():
     st.markdown('<div class="eyebrow">MEETING WORKSPACE / RUN HISTORY</div>', unsafe_allow_html=True)
-    st.title("A record of every decision")
-    st.write("Inspect saved UI runs and their outcomes. Historical reports are never rewritten by this view.")
+    st.title("Past meetings")
+    st.write("Reopen a meeting to find its cards, events, drafts, and outstanding follow-ups.")
     history = load_history()
     if not history:
         st.info("No UI runs yet. Your CLI reports remain in runs/; new UI runs will appear here.")

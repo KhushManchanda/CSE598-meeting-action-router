@@ -138,18 +138,20 @@ beside approve/edit/reject controls, verification results, JSON downloads,
 saved UI run history, and a read-only view of historical evaluation results.
 The original CLI is still available.
 
-Choose a runtime in the sidebar:
+Choose a workspace mode in the sidebar:
 
 | Runtime | Model | Tools | Configuration |
 | --- | --- | --- | --- |
-| Offline walkthrough (default) | Scripted responses for one fixed fictional meeting | In-memory mocks | None; no network or paid calls |
-| OpenAI + mock tools | Configured OpenAI model; billed requests | In-memory mocks | Explicit local `.env` consent |
-| OpenAI + live tools | Configured OpenAI model; billed requests | Composio-connected Calendar, Trello, Gmail | Explicit local `.env` consent plus live-account confirmation |
+| Guided example | Scripted responses for one fixed fictional meeting | In-memory mocks | None; no network or paid calls |
+| Preview with AI | Configured OpenAI model; billed requests | In-memory mocks | Explicit local `.env` consent |
+| Connected apps (default) | Configured OpenAI model; billed requests | Composio-connected Calendar, Trello, Gmail | Explicit local `.env` consent plus live-account confirmation |
 
-Start with the offline walkthrough and approve, edit, or reject its three
-actions. It exercises the real downstream pipeline but is not an extraction
-accuracy test. In either OpenAI mode, choose a bundled meeting, upload UTF-8
-text, or paste speaker-labeled turns, then review the roster and meeting date.
+Paste speaker-labeled notes and enter the participants, or choose **Built-in meeting**
+and **Capstone presentation prep · All three apps** for the one-person rehearsal.
+Check the meeting date and account destination, then select **Find follow-ups**.
+In **Review inbox**, compare each proposal with its source quote, expand
+**Edit follow-up** to make corrections, and approve or reject it. **Past meetings**
+preserves outcomes and reports. **Guided example** uses simulated tools.
 Synthetic roster identities must be replaced before live use.
 
 The app reads `.env` only after the operator checks the consent control and

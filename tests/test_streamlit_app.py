@@ -19,15 +19,15 @@ def app():
     return at
 
 
-def test_ui_starts_offline_without_loading_configuration(monkeypatch):
+def test_ui_opens_connected_workspace_without_loading_configuration(monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("The default UI must not read configuration")
     monkeypatch.setattr("dotenv.dotenv_values", forbidden)
     at = app().run()
     assert not at.exception
-    assert at.title[0].value == "Review your meeting actions"
-    assert at.selectbox(key="runtime_mode").value == MODES[0]
-    assert any("Offline walkthrough" in message.value for message in at.info)
+    assert at.title[0].value == "Turn meeting notes into follow-ups"
+    assert at.selectbox(key="runtime_mode").value == MODES[2]
+    assert not at.checkbox(key="allow_local_config").value
 
 
 @pytest.mark.parametrize("page", ["Run history", "Approved Trello cards", "Evaluation", "Connections"])
@@ -75,7 +75,8 @@ def test_setup_starts_one_worker_and_review_preserves_an_edit(monkeypatch, tmp_p
 
     monkeypatch.setattr("ui.runtime.RunController", create)
     at = app().run()
-    next(button for button in at.button if button.label == "Extract actions →").click().run()
+    at.selectbox(key="runtime_mode").set_value(MODES[0]).run()
+    next(button for button in at.button if button.label == "Find follow-ups").click().run()
     controller = controllers[0]
     try:
         for index in range(3):
@@ -109,7 +110,7 @@ def test_api_mode_requires_consent_before_reading_configuration(monkeypatch):
     monkeypatch.setattr("dotenv.dotenv_values", forbidden)
     at = app().run()
     at.selectbox(key="runtime_mode").set_value(MODES[1]).run()
-    next(button for button in at.button if button.label == "Extract actions →").click().run()
+    next(button for button in at.button if button.label == "Find follow-ups").click().run()
     assert not at.exception
     assert any("Allow this app" in message.value for message in at.error)
     assert "run_controller" not in at.session_state

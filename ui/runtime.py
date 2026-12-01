@@ -80,6 +80,20 @@ class RunCancelled(Exception):
     pass
 
 
+def _model_limit_message(exc):
+    # Provider responses can put the code at the top level, under error, or
+    # only in the message. Display known categories, never a raw response.
+    body = getattr(exc, "body", None)
+    detail = str(body or exc).lower()
+    if any(term in detail for term in ("insufficient_quota", "exceeded your current quota", "billing_hard_limit")):
+        return "The OpenAI project has no available API quota. Check its billing balance and usage limit before trying again."
+    if "tokens per min" in detail or "tokens per minute" in detail:
+        return "The OpenAI project reached its tokens-per-minute limit. Wait for the limit to reset before trying again."
+    if "requests per day" in detail or "requests per min" in detail:
+        return "The OpenAI project reached its request limit. Check the model’s request limits before trying again."
+    return "OpenAI returned HTTP 429. Check the API project’s usage, billing, and model limits before trying again."
+
+
 class RunController:
     def __init__(self, request: RunRequest, config: dict | None = None, runs_dir: Path = RUNS,
                  llm_client=None, tools=None, review_timeout: float = 1800):
@@ -307,9 +321,12 @@ class RunController:
                 self._state.update(status="stopped", stage="Stopped", error=str(exc), pending=None)
         except Exception as exc:
             # No raw provider error text is rendered. It may contain key material.
+            message = f"{type(exc).__name__}: the run could not finish."
+            if type(exc).__name__ == "RateLimitError":
+                message = _model_limit_message(exc)
             with self._condition:
                 self._state.update(status="failed", stage="Run stopped", pending=None,
-                    error=f"{type(exc).__name__}: the run could not finish. Review completed objects before starting another live run.")
+                    error=message + (" Check the completed follow-ups below before retrying." if self._state["actions"] else " No follow-ups were created."))
         finally:
             if ledger:
                 ledger.refresh()
