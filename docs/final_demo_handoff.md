@@ -21,19 +21,23 @@ file to track the remaining implementation shown in the poster workflow.
   Agent A matched 9/23 synthetic actions and 4/22 AMI actions. These are
   verified-output scores. Analyze escalation and extraction separately.
 
+## Implemented since Milestone 2
+
+- Open **Approved Trello cards** to see approved actions across saved UI meetings,
+  their verification status, and links for live cards with a recorded destination.
+- If a tool rejects an action and the repair changes reviewed details, the
+  reviewer can approve, edit, or reject the revised proposal. An unchanged
+  retry reuses the approval and the original action key.
+
 ## Work before the final demo
 
 | Priority | Proposed owner | Done when |
 | --- | --- | --- |
-| Approved Trello view | Khush | One view gathers approved Trello actions from saved UI runs. It distinguishes verified cards from unresolved actions and links to a live card when one exists. Try it with at least two runs. |
-| Approval after execution repair | Khush | A repair that changes owner, recipient, date, destination, title, body, or other material arguments returns to review. Unchanged transient retries can reuse approval. Exercise both cases with mock failure injection. |
 | Live UI acceptance | Arjun | On connected test accounts, approve and read back one assigned Trello card, one Calendar event with its attendee, and one Gmail draft with the approved recipient and body. Reject a fourth proposal and confirm it caused no write. Save redacted screenshots and the run report. |
 | Label review and evaluation | Arjun and Khush | Independently review ambiguous labels and aliases. Run B0, B1, and Agent A on identical saved examples. Archive config, predictions, and scoring. Track extraction misses, correct escalations, and unsupported guesses separately. Use new examples for held-out evaluation if tuning against existing AMI cases. |
 | Rehearsal and submission evidence | Arjun and Khush | Rehearse the live flow and its offline fallback, verify grader access, and record the final commit. Confirm the approved-card view answers Neha's request. |
 
-Suggested schedule: implement and test the first two items by November 27,
-finish live acceptance and benchmark checks by November 30, and rehearse on
-December 1. If a verified demo path fails, switch to the labeled offline
+Use December 1 to rehearse with the connected accounts and the offline fallback. If a verified demo path fails, switch to the labeled offline
 walkthrough and show saved live evidence.
 
 ## Demo sequence

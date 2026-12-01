@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 
 from ui import demo
-from ui.runtime import CONFIG_NAMES, MODES, ROOT, RUNS, RunController, RunRequest, load_history, read_local_config
+from ui.runtime import CONFIG_NAMES, MODES, ROOT, RUNS, RunController, RunRequest, approved_trello_cards, trello_card_url, load_history, read_local_config
 
 st.set_page_config(page_title="Action Router · Meeting workspace", page_icon="↗", layout="wide")
 st.markdown("""<style>
@@ -63,7 +63,7 @@ if "next_page" in st.session_state:
 with st.sidebar:
     st.markdown('<div class="brand"><span class="brand-icon">↗</span>Action Router</div>', unsafe_allow_html=True)
     st.caption("GROUP 30 · MEETING WORKSPACE")
-    page = st.radio("Workspace", ["New meeting", "Current run", "Run history", "Evaluation", "Connections"],
+    page = st.radio("Workspace", ["New meeting", "Current run", "Approved Trello cards", "Run history", "Evaluation", "Connections"],
                     key="workspace_nav", label_visibility="collapsed")
     st.divider()
     mode = st.selectbox("Runtime", MODES, key="runtime_mode", disabled=running())
@@ -195,6 +195,8 @@ def metrics(state):
 def review_form(controller, pending):
     st.subheader("Ready for your review")
     st.caption("Nothing is executed until you approve. Edits are checked again before execution.")
+    if pending.get("changed_fields"):
+        st.warning("The retry changed these fields: " + ", ".join(pending["changed_fields"]) + ". Review the updated proposal.")
     left, right = st.columns([1.35, 1])
     with right:
         with st.container(border=True):
@@ -206,7 +208,7 @@ def review_form(controller, pending):
             if pending.get("notes"):
                 st.caption(pending["notes"])
     with left:
-        with st.form(f"review_{pending['id']}"):
+        with st.form(f"review_{pending['id']}_{pending['review_number']}"):
             task = st.text_input("Subject / task title", pending["task"])
             owners = [p["name"] for p in controller.request.roster]
             owner = st.selectbox("Responsible owner", owners, index=owners.index(pending["owner"]) if pending["owner"] in owners else 0)
@@ -225,7 +227,7 @@ def review_form(controller, pending):
                           "attendees_or_recipients": [part.strip() for part in recipients.split(",") if part.strip()],
                           "description": body}
                 edits = {key: value for key, value in values.items() if value != pending.get(key)}
-                if controller.submit(pending["id"], bool(approve), edits if approve else {}):
+                if controller.submit(pending["id"], bool(approve), edits if approve else {}, review_number=pending["review_number"]):
                     st.rerun()
             except ValueError:
                 st.error("Use a valid YYYY-MM-DD date, or leave the due date blank.")
@@ -253,8 +255,8 @@ def action_results(state):
             record = row.get("created_object") or details.get("created_object")
             if record:
                 if state["mode"] == MODES[2] and record.get("id"):
-                    if item.get("tool") == "trello_task":
-                        st.link_button("Open Trello card", f"https://trello.com/c/{record['id']}")
+                    if item.get("tool") == "trello_task" and trello_card_url(record):
+                        st.link_button("Open Trello card", trello_card_url(record))
                     elif item.get("tool") == "email_draft":
                         st.link_button("Open Gmail drafts", "https://mail.google.com/mail/u/0/#drafts")
                     elif item.get("tool") == "calendar_event":
@@ -306,6 +308,24 @@ def run_view():
         else:
             st.button("Set up another meeting", on_click=navigate, args=("New meeting",))
     live_panel()
+
+
+def approved_cards_view():
+    st.title("Approved Trello cards")
+    cards = approved_trello_cards(load_history())
+    if not cards:
+        st.info("Approved Trello actions from saved meetings will appear here.")
+        return
+    for card in cards:
+        with st.container(border=True):
+            st.subheader(card["title"])
+            status = "Verified" if card["verified"] else "Needs follow-up"
+            st.write(f"{status} · {card['owner'] or 'Unassigned'} · Due {card['due'] or 'unspecified'}")
+            st.caption(f"{card['meeting']} · {card['mode']} · {card['run_id']}")
+            if card["reason"] and not card["verified"]:
+                st.write(card["reason"])
+            if card["url"]:
+                st.link_button("Open Trello card", card["url"])
 
 
 def history_view():
@@ -396,5 +416,5 @@ def connections_view():
         st.caption("Key presence is not OpenAI authentication or quota verification. Active connections do not prove every create/read-back operation will succeed.")
 
 
-{"New meeting": new_meeting, "Current run": run_view, "Run history": history_view,
+{"New meeting": new_meeting, "Current run": run_view, "Run history": history_view, "Approved Trello cards": approved_cards_view,
  "Evaluation": evaluation_view, "Connections": connections_view}[page]()

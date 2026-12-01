@@ -109,6 +109,7 @@ class RunController:
         self._condition = threading.Condition(threading.RLock())
         self._thread = None
         self._decision = None
+        self._review_number = 0
         self._cancelled = False
         self._llm_client = llm_client
         self._tools = tools
@@ -178,8 +179,14 @@ class RunController:
         pending = {**item.model_dump(), "description": resolved.description,
                    "notes": resolved.confidence_notes, "evidence": source}
         with self._condition:
+            self._review_number += 1
+            pending["review_number"] = self._review_number
+            previous = self._state["reviewed"].get(item.id)
+            if previous:
+                pending["changed_fields"] = [field for field in ("task", "description", "owner", "due",
+                    "tool", "attendees_or_recipients") if pending[field] != previous.get(field)]
             self._state.update(status="awaiting_review", stage="Your review", pending=pending)
-            self._state["reviewed"][item.id] = pending
+            self._state["reviewed"].setdefault(item.id, pending)
             self._condition.notify_all()
         self._persist()
         deadline = time.monotonic() + self.review_timeout
@@ -193,7 +200,7 @@ class RunController:
             self._state.update(status="running", stage="Validating edits and executing", pending=None)
             return decision
 
-    def submit(self, action_id: str, approve: bool, edits: dict | None = None):
+    def submit(self, action_id: str, approve: bool, edits: dict | None = None, *, review_number: int | None = None):
         edits = edits or {}
         allowed = {"task", "owner", "due", "tool", "attendees_or_recipients", "description"}
         if set(edits) - allowed:
@@ -204,8 +211,12 @@ class RunController:
             pending = self._state.get("pending")
             if not pending or pending["id"] != action_id or self._decision is not None:
                 return False  # ignore stale/double-clicked submissions
+            if (review_number is not None or "changed_fields" in pending) and review_number != pending["review_number"]:
+                return False
             if approve:
                 self._state["reviewed"][action_id] = {**pending, **edits}
+            else:
+                self._state["reviewed"][action_id] = pending
             self._decision = ApprovalDecision("edited" if approve and edits else "approved" if approve else "rejected", False, edits)
             self._state["pending"] = None
             self._state.update(status="running", stage="Applying your decision")
@@ -323,3 +334,35 @@ def load_history(runs_dir: Path = RUNS) -> list[dict]:
             except (OSError, ValueError):
                 continue
     return sorted(items, key=lambda item: item.get("started_at", ""), reverse=True)
+
+
+def trello_card_url(record):
+    url = record.get("url")
+    if isinstance(url, str) and url.startswith("https://trello.com/c/"):
+        return url
+    card_id = record.get("id")
+    if isinstance(card_id, str) and re.fullmatch(r"[0-9a-fA-F]{24}", card_id):
+        return f"https://trello.com/c/{card_id}"
+    return None
+
+
+def approved_trello_cards(history):
+    cards = []
+    for run in history:
+        escalated = {entry["id"]: entry for entry in (run.get("report") or {}).get("escalated", [])}
+        for row in run.get("actions", []):
+            if row.get("approval_decision") not in ("approved", "edited"):
+                continue
+            if (run.get("pending") or {}).get("id") == row["id"]:
+                continue
+            reviewed = run.get("reviewed", {}).get(row["id"], row)
+            if reviewed.get("tool") != "trello_task":
+                continue
+            details = escalated.get(row["id"], {})
+            record = row.get("created_object") or details.get("created_object") or {}
+            cards.append({"title": reviewed.get("task") or row["task"], "owner": reviewed.get("owner"),
+                          "due": reviewed.get("due"), "meeting": run["title"], "run_id": run["id"],
+                          "mode": run["mode"], "verified": row["state"] == "verified",
+                          "reason": row.get("escalation_reason") or row.get("execution_error"),
+                          "url": trello_card_url(record) if run["mode"] == MODES[2] else None})
+    return cards

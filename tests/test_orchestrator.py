@@ -398,7 +398,7 @@ def test_execution_repair_reresolution_failing_validation_escalates_with_clear_r
     assert "re-validation" in report.escalated[0]["reason"]
 
 
-def test_execution_repair_does_not_require_renewed_human_approval():
+def test_unchanged_execution_repair_reuses_human_approval():
     """The repair-and-retry on an execution failure must not re-prompt
     the human -- auto_approve=False here, with a scripted input_fn that
     only ever answers the FIRST approval prompt; if the orchestrator
@@ -452,3 +452,38 @@ def test_execution_repair_respects_remaining_budget():
     assert report.verified == []
     assert len(report.budget_exhausted_remaining) == 1
     assert report.escalated == []
+
+@pytest.mark.parametrize("second_decision", ["approved", "edited", "rejected"])
+def test_changed_execution_repair_returns_to_review(tmp_path, second_decision):
+    from agent.approval_cli import ApprovalDecision
+    from agent.audit import AuditLog
+
+    descriptions = iter(["First proposal", "Revised proposal"])
+    client = _ScriptedLLMClient(_extraction_result(ONE_CANDIDATE),
+        lambda _: _finalize_result(owner="Marcus", task_text="Draft release notes",
+                                   description=next(descriptions), due="2026-09-04"))
+    tools = _tools()
+    tools["trello"].set_fault_plan(idempotency_key("repair", "repair-1"), ["invalid_argument"])
+    reviews = []
+
+    def review(item, action):
+        reviews.append(action.description)
+        assert not tools["trello"].all_objects()
+        if len(reviews) == 1:
+            return ApprovalDecision("approved", False)
+        return ApprovalDecision(second_decision, False, {"description": "Human revision"} if second_decision == "edited" else {})
+
+    audit = AuditLog(tmp_path / "audit.jsonl")
+    try:
+        report = run_meeting(TRANSCRIPT, MEETING_DATE, ROSTER, tools, "repair", llm_client=client,
+                             review_fn=review, audit_log=audit)
+    finally:
+        audit.close()
+    assert reviews == ["First proposal", "Revised proposal"]
+    if second_decision == "rejected":
+        assert len(report.rejected) == 1 and report.tool_calls_used == 1
+        assert not tools["trello"].all_objects()
+    else:
+        assert len(tools["trello"].all_objects()) == 1
+        assert report.verified[0]["created_object"]["description"] == (
+            "Human revision" if second_decision == "edited" else "Revised proposal")

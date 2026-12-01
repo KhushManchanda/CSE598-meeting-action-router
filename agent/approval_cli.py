@@ -42,6 +42,8 @@ def _render_item(resolved_item, resolved_action, print_fn: Callable[[str], None]
         print_fn(f"  Email subject: {resolved_item.task}")
         print_fn("  Email body:")
         print_fn(resolved_action.description)
+    elif resolved_action is not None and getattr(resolved_action, "description", None):
+        print_fn(f"  Description: {resolved_action.description}")
     if resolved_action is not None and getattr(resolved_action, "confidence_notes", None):
         print_fn(f"  Resolver notes: {resolved_action.confidence_notes}")
 

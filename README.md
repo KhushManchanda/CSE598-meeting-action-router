@@ -4,8 +4,10 @@
 
 The Milestone 2 checkpoint includes transcript extraction, evidence-backed
 review, a per-run action ledger, mock evaluation, and live CLI smoke tests for
-Trello, Google Calendar, and Gmail drafts. For the final demo we plan to
-complete live UI acceptance and add a single view of approved Trello cards.
+Trello, Google Calendar, and Gmail drafts. Open **Approved Trello cards** in
+the sidebar to find cards across saved UI meetings, including those needing
+follow-up. If an execution repair changes a reviewed action, the app asks
+for approval again. Live UI acceptance on connected accounts is still pending.
 See the [final demo handoff](docs/final_demo_handoff.md) for proposed owners,
 acceptance criteria, and the walkthrough. The posters present the product
 workflow and the measured Milestone 2 results. Use the handoff to track

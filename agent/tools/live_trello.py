@@ -63,6 +63,7 @@ def _normalize_card(raw: dict, fallback_assignee: Optional[str], fallback_list_i
             pass  # malformed provider data must still fail verification
     return {
         "id": card.get("id") or raw.get("id"),
+        **({"url": card["url"]} if card.get("url") else {}),
         "title": card.get("name", ""),
         "assignee_member_id": assignee,
         "due": due,

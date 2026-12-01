@@ -195,35 +195,61 @@ def _execute_once_no_recovery(resolved_item, resolved_action, roster, tools, ide
 
 @dataclass
 class ExecutionResult:
-    status: str  # "executed" | "budget_exhausted"
+    status: str  # "executed" | "budget_exhausted" | "review_ended"
     outcome: Optional[VerifyOutcome] = None  # set when status == "executed"; .outcome is "verified" or "escalate"
     resolved_item: Any = None
     resolved_action: Any = None
 
 
+def _review_proposal(candidate, resolved_item, resolved_action, review, meeting_date, roster,
+                     transcript_text, ledger, action_id, audit_log, meeting_id, llm_client, report):
+    decision = review(resolved_item, resolved_action)
+    audit_log.log_decision(meeting_id, action_id, "approval", decision.decision, {"auto_approved": decision.auto_approved})
+
+    if decision.decision == "rejected":
+        ledger.set_approval(action_id, "rejected", decision.auto_approved)
+        report.rejected.append({"id": action_id, "task": resolved_item.task})
+        return None
+
+    if decision.decision == "edited":
+        item_edits = {key: value for key, value in decision.edits.items() if key != "description"}
+        resolved_item = _apply_edits(resolved_item, item_edits)
+        edited_description = decision.edits.get("description", resolved_action.description)
+        ledger.set_approval(
+            action_id, "edited", decision.auto_approved, owner=resolved_item.owner, due=resolved_item.due,
+            tool=resolved_item.tool, attendees_or_recipients=resolved_item.attendees_or_recipients,
+        )
+        revalidation = validate(
+            candidate, _resolved_action_from_item(resolved_item, edited_description), meeting_date, roster, transcript_text,
+            llm_client=llm_client, run_grounding_check="description" in decision.edits,
+        )
+        if revalidation.grounding_llm_call is not None:
+            audit_log.log_model_call(meeting_id, action_id, "edited_content_grounding", revalidation.grounding_llm_call)
+            report.total_cost_usd += revalidation.grounding_llm_call.cost_usd or 0.0
+        ledger.set_validation_result(action_id, revalidation.errors)
+        if not revalidation.passed:
+            ledger.escalate(action_id, f"edited item failed re-validation: {revalidation.errors}")
+            report.escalated.append({"id": action_id, "reason": revalidation.errors})
+            return None
+        ledger.mark_approved_after_revalidation(action_id)
+        resolved_action = _resolved_action_from_item(resolved_item, edited_description)
+    else:
+        ledger.set_approval(action_id, "approved", decision.auto_approved)
+
+    return resolved_item, resolved_action
+
+
+def _reviewed_fields(item, action):
+    return (item.tool, item.task, item.owner, item.due,
+            sorted(item.attendees_or_recipients), action.description)
+
+
 def _execute_with_resolver_repair(
     candidate, resolved_item, resolved_action, meeting_date, roster, utterances, transcript_text,
-    ledger, action_id, audit_log, meeting_id, llm_client, report, tools, meeting_id_for_idem, budget,
+    ledger, action_id, audit_log, meeting_id, llm_client, report, tools, meeting_id_for_idem, budget, review_proposal,
     enable_recovery=True, max_execution_repair_attempts=MAX_EXECUTION_REPAIR_ATTEMPTS,
 ) -> ExecutionResult:
-    """Spec: verifier failures route by type -- 'Retry transient errors...
-    Send invalid-argument errors back to the resolver. Send expired auth
-    or an exhausted budget to manual review.' agent/verifier.py already
-    retries transient errors and reports InvalidArgumentError as
-    outcome='needs_resolver_repair' -- but until now nothing ever acted
-    on that distinction: the orchestrator escalated it exactly like any
-    other failure (found while reviewing the project for sponsor
-    feedback). This closes that gap: on needs_resolver_repair, re-resolve
-    with the execution error as feedback, re-validate the result, and
-    retry execution -- bounded, then escalate if still stuck, mirroring
-    the validator's own pre-approval repair loop (agent/ledger.py's
-    repair_attempts counter is shared with that loop, since both count
-    the same thing: how many times this action needed a second look).
-    No re-approval: this repairs a technical/format problem the verifier
-    caught, not a semantic change a human needs to review again -- same
-    reasoning as why the validator's OWN repair loop runs before human
-    approval, not after.
-    """
+    """Retry valid repairs under the same key. Changed proposals require a fresh decision."""
     attempt = 0
     while True:
         if report.tool_calls_used >= budget:
@@ -246,6 +272,9 @@ def _execute_with_resolver_repair(
         if outcome.outcome != "needs_resolver_repair" or attempt >= max_execution_repair_attempts:
             return ExecutionResult(status="executed", outcome=outcome, resolved_item=resolved_item, resolved_action=resolved_action)
 
+        if report.tool_calls_used >= budget:
+            return ExecutionResult(status="budget_exhausted")
+        approved_fields = _reviewed_fields(resolved_item, resolved_action)
         attempt += 1
         ledger.increment_repair_attempt(action_id)
         audit_log.log_decision(
@@ -276,7 +305,14 @@ def _execute_with_resolver_repair(
             return ExecutionResult(status="executed", outcome=escalate_outcome, resolved_item=resolved_item, resolved_action=resolved_action)
 
         resolved_item = validation.resolved_item.model_copy(update={"id": action_id, "transcript_id": meeting_id})
-        ledger.mark_approved_after_revalidation(action_id)
+        if _reviewed_fields(resolved_item, resolved_action) != approved_fields:
+            audit_log.log_decision(meeting_id, action_id, "approval", "renewed_review_required", {})
+            approved = review_proposal(candidate, resolved_item, resolved_action, action_id)
+            if approved is None:
+                return ExecutionResult(status="review_ended")
+            resolved_item, resolved_action = approved
+        else:
+            ledger.mark_approved_after_revalidation(action_id)
         # loop back: re-check budget, retry execution with the repaired item
 
 
@@ -315,6 +351,15 @@ def run_meeting(
     utterances = parse_transcript(transcript_text)
     report = RunReport(meeting_id=meeting_id)
 
+    def review(item, action):
+        if review_fn is not None:
+            return review_fn(item, action)
+        return review_item(item, action, auto_approve=auto_approve, input_fn=input_fn, print_fn=print_fn)
+
+    def review_proposal(candidate, item, action, action_id):
+        return _review_proposal(candidate, item, action, review, meeting_date, roster,
+                                transcript_text, ledger, action_id, audit_log, meeting_id, llm_client, report)
+
     try:
         extraction = extract(transcript_text, llm_client=llm_client)
         audit_log.log_model_call(meeting_id, None, "extractor", extraction.llm_call)
@@ -339,52 +384,24 @@ def run_meeting(
             if resolved_item is None:
                 continue  # escalated inside the repair loop
 
-            decision = (review_fn(resolved_item, resolved_action) if review_fn is not None else
-                        review_item(resolved_item, resolved_action, auto_approve=auto_approve,
-                                    input_fn=input_fn, print_fn=print_fn))
-            audit_log.log_decision(meeting_id, action_id, "approval", decision.decision, {"auto_approved": decision.auto_approved})
-
-            if decision.decision == "rejected":
-                ledger.set_approval(action_id, "rejected", decision.auto_approved)
-                report.rejected.append({"id": action_id, "task": resolved_item.task})
+            approved = review_proposal(candidate, resolved_item, resolved_action, action_id)
+            if approved is None:
                 continue
-
-            if decision.decision == "edited":
-                item_edits = {key: value for key, value in decision.edits.items() if key != "description"}
-                resolved_item = _apply_edits(resolved_item, item_edits)
-                edited_description = decision.edits.get("description", resolved_action.description)
-                ledger.set_approval(
-                    action_id, "edited", decision.auto_approved, owner=resolved_item.owner, due=resolved_item.due,
-                    tool=resolved_item.tool, attendees_or_recipients=resolved_item.attendees_or_recipients,
-                )
-                revalidation = validate(
-                    candidate, _resolved_action_from_item(resolved_item, edited_description), meeting_date, roster, transcript_text,
-                    llm_client=llm_client, run_grounding_check="description" in decision.edits,
-                )
-                if revalidation.grounding_llm_call is not None:
-                    audit_log.log_model_call(meeting_id, action_id, "edited_content_grounding", revalidation.grounding_llm_call)
-                    report.total_cost_usd += revalidation.grounding_llm_call.cost_usd or 0.0
-                ledger.set_validation_result(action_id, revalidation.errors)
-                if not revalidation.passed:
-                    ledger.escalate(action_id, f"edited item failed re-validation: {revalidation.errors}")
-                    report.escalated.append({"id": action_id, "reason": revalidation.errors})
-                    continue
-                ledger.mark_approved_after_revalidation(action_id)
-            else:
-                ledger.set_approval(action_id, "approved", decision.auto_approved)
+            resolved_item, resolved_action = approved
 
             if report.tool_calls_used >= budget:
                 ledger.escalate(action_id, "budget exhausted (max tool calls per meeting reached)")
                 report.budget_exhausted_remaining.append(action_id)
                 continue
 
-            resolved_action_for_router = resolved_action if decision.decision != "edited" else _resolved_action_from_item(resolved_item, edited_description)
             execution = _execute_with_resolver_repair(
-                candidate, resolved_item, resolved_action_for_router, meeting_date, roster, utterances, transcript_text,
+                candidate, resolved_item, resolved_action, meeting_date, roster, utterances, transcript_text,
                 ledger, action_id, audit_log, meeting_id, llm_client, report, tools, meeting_id, budget,
-                enable_recovery=enable_recovery,
+                review_proposal=review_proposal, enable_recovery=enable_recovery,
             )
 
+            if execution.status == "review_ended":
+                continue
             if execution.status == "budget_exhausted":
                 ledger.escalate(action_id, "budget exhausted (max tool calls per meeting reached)")
                 report.budget_exhausted_remaining.append(action_id)

@@ -30,7 +30,7 @@ def test_ui_starts_offline_without_loading_configuration(monkeypatch):
     assert any("Offline walkthrough" in message.value for message in at.info)
 
 
-@pytest.mark.parametrize("page", ["Run history", "Evaluation", "Connections"])
+@pytest.mark.parametrize("page", ["Run history", "Approved Trello cards", "Evaluation", "Connections"])
 def test_read_only_pages_render_without_credentials(page):
     at = app()
     at.session_state["workspace_nav"] = page
@@ -126,3 +126,70 @@ def test_launcher_applies_localhost_and_no_secret_store_before_starting(monkeypa
     assert options["server.address"] == "127.0.0.1"
     assert options["secrets.files"] == []
     assert options["browser.gatherUsageStats"] is False
+
+def test_approved_cards_page_combines_saved_meetings(monkeypatch, tmp_path):
+    import json
+    from ui.runtime import load_history
+
+    for index, mode in enumerate([MODES[2], MODES[0]]):
+        folder = tmp_path / f"ui-{index}"
+        folder.mkdir()
+        card = {"id": "a", "task": "Checklist", "tool": "trello_task", "approval_decision": "approved",
+                "created_object": {"url": "https://trello.com/c/example1"}, "state": "verified"}
+        state = {"id": folder.name, "title": f"Meeting {index}", "mode": mode,
+                 "actions": [card, dict(card, id="b", approval_decision="rejected", task="Rejected"),
+                             dict(card, id="c", tool="email_draft", task="Email")]}
+        if index:
+            state["actions"][0].update(state="escalated", escalation_reason="Check assignee")
+        (folder / "state.json").write_text(json.dumps(state))
+    monkeypatch.setattr("ui.runtime.load_history", lambda: load_history(tmp_path))
+    at = app()
+    at.session_state["workspace_nav"] = "Approved Trello cards"
+    at.run()
+    assert not at.exception
+    assert [item.value for item in at.subheader] == ["Checklist", "Checklist"]
+    assert len(at.get("link_button")) == 1
+    assert any("Needs follow-up" in item.value for item in at.markdown)
+    assert any("Verified" in item.value for item in at.markdown)
+
+
+def test_repair_reopens_form_with_new_values_and_blocks_stale_approval(tmp_path):
+    from agent.router import idempotency_key
+    from agent.tools.mock_backend import MockCalendar, MockGmailDrafts, MockTrello
+
+    tools = {"trello": MockTrello(), "gmail": MockGmailDrafts(), "calendar": MockCalendar()}
+    controller = RunController(RunRequest("Retry test", demo.TRANSCRIPT, demo.MEETING_DATE, demo.ROSTER, MODES[0]),
+                               runs_dir=tmp_path, tools=tools)
+    action_id = controller.id + "-1"
+    tools["trello"].set_fault_plan(idempotency_key(controller.id, action_id), ["invalid_argument"])
+    at = app()
+    at.session_state["run_controller"] = controller
+    at.session_state["workspace_nav"] = "Current run"
+
+    def wait_for_review(number):
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if (controller.snapshot()["pending"] or {}).get("review_number") == number:
+                return
+            threading.Event().wait(0.01)
+        pytest.fail("Expected review did not open")
+
+    controller.start()
+    try:
+        wait_for_review(1)
+        at.run()
+        next(field for field in at.text_input if field.label == "Subject / task title").set_value("Custom title")
+        next(button for button in at.button if button.label == "Approve action").click().run()
+        wait_for_review(2)
+        assert not controller.submit(action_id, True, review_number=1)
+        at.run()
+        assert not at.exception
+        assert any("task" in warning.value for warning in at.warning)
+        assert next(field.value for field in at.text_input if field.label == "Subject / task title") == demo.TASKS[0]["task"]
+        next(button for button in at.button if button.label == "Reject action").click().run()
+        wait_for_review(3)
+        assert not tools["trello"].all_objects()
+        assert controller.snapshot()["actions"][0]["state"] == "rejected"
+    finally:
+        controller.cancel()
+        controller._thread.join(timeout=3)
