@@ -26,7 +26,7 @@ The table transcribes selected fields from the saved rerun report for `arjun-tre
 | Previous state | verified |
 | Rerun tool calls | 0 |
 
-The live Calendar, Gmail and earlier Trello date-correction cases are documented in the [integration evidence](../../README.md#current-local-verification--november-3-2026). The [stakeholder screenshots](screenshots/README.md) show the offline review workflow. An earlier rehearsal stopped at extraction when the model account ran out of quota. The December 1 run above completed after access was restored.
+The live Calendar, Gmail and earlier Trello date-correction cases are documented in the [integration evidence](../../README.md#failure-analysis-and-operating-scope). The [stakeholder screenshots](screenshots/README.md) show the offline review workflow. An earlier rehearsal stopped at extraction when the model account ran out of quota. The December 1 run above completed after access was restored.
 
 ## Reading the submitted poster chart
 
