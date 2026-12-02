@@ -1,6 +1,18 @@
 # Poster-session evidence
 
-## One completed meeting
+## December 1 connected workspace run
+
+Arjun pasted a two-speaker transcript and roster into the local UI. Khush asked Arjun to prepare the grader question list. Arjun accepted, scheduled a solo practice, and requested an agenda draft. Arjun reviewed and approved each proposal. The report for `ui-fbebc84b6c6e` records three verified actions, three execution calls and zero escalations.
+
+| App | Observed output |
+| --- | --- |
+| Trello | “Prepare grader question list” in To Do, assigned to Arjun, due December 3 |
+| Google Calendar | “Grader Q&A practice”, December 3 from 10 to 10:30 AM Phoenix time |
+| Gmail | Unsent “Grader Q&A notes” draft to Arjun with all three requested reminders |
+
+[Approval and meeting quote](screenshots/live_dec1_approval.png) · [Verified results screen](screenshots/live_dec1_summary.png) · [Selected fields from the saved report](live_dec1_excerpt.json). The excerpt omits account identifiers, addresses, destination links and message bodies. This run demonstrates one reviewed workflow. Its three approvals did not exercise rejection or a repeat run.
+
+## Earlier Trello rerun
 
 The [actual input](../../data/demo/arjun_trello/transcript_full_run.txt) says “Arjun Ranjan will prepare the capstone demo checklist by November 7, 2026.” The resolver selected Trello, linked Arjun to his roster member ID and proposed the deadline. Arjun approved the action. The live run reported one verified card and zero escalations.
 
@@ -14,7 +26,7 @@ The table transcribes selected fields from the saved rerun report for `arjun-tre
 | Previous state | verified |
 | Rerun tool calls | 0 |
 
-The live Calendar, Gmail and earlier Trello date-correction cases are documented in the [integration evidence](../../README.md#current-local-verification--november-3-2026). The [stakeholder screenshots](screenshots/README.md) show the offline review workflow. The latest combined three-app browser rehearsal stopped at AI extraction when OpenAI reported insufficient quota.
+The live Calendar, Gmail and earlier Trello date-correction cases are documented in the [integration evidence](../../README.md#current-local-verification--november-3-2026). The [stakeholder screenshots](screenshots/README.md) show the offline review workflow. An earlier rehearsal stopped at extraction when the model account ran out of quota. The December 1 run above completed after access was restored.
 
 ## Reading the submitted poster chart
 

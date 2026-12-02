@@ -2,9 +2,7 @@
 
 ## Final poster session and contributions
 
-The presentation build is on `master` at [bf2c5ed](https://github.com/KhushManchanda/CSE598-meeting-action-router/commit/bf2c5ed). The
-[poster-session evidence](docs/poster/session_evidence.md) traces a real
-meeting to its verified Trello card and reproduces the submitted poster's comparison.
+The tested implementation is on `master` at [fc3e55b](https://github.com/KhushManchanda/CSE598-meeting-action-router/commit/fc3e55b). The December 1 suite passed 337 tests. The [live execution record and poster benchmark](docs/poster/session_evidence.md) show three verified outputs from one approved meeting and the earlier two-dataset evaluation.
 
 | Student | GitHub username | Specific contributions | Supporting evidence |
 | --- | --- | --- | --- |
@@ -13,26 +11,10 @@ meeting to its verified Trello card and reproduces the submitted poster's compar
 
 ## December 2 final demo
 
-The Milestone 2 checkpoint includes transcript extraction, evidence-backed
-review, a per-run action ledger, mock evaluation, and live CLI smoke tests for
-Trello, Google Calendar, and Gmail drafts. Open **Approved Trello cards** in
-the sidebar to find cards across saved UI meetings, including those needing
-follow-up. If an execution repair changes a reviewed action, the app asks
-for approval again. Live UI acceptance on connected accounts is still pending.
-See the [final demo handoff](docs/final_demo_handoff.md) for proposed owners,
-acceptance criteria, and the walkthrough. The posters present the product
-workflow and the measured Milestone 2 results. Use the handoff to track
-which parts of the workflow still need implementation or live verification.
-The [poster source and sponsor review materials](docs/poster/README.md)
-are available in this repository for editing and rebuilding either layout.
+Paste speaker-labeled notes and a participant roster, then review the proposed Calendar events, assigned Trello cards and Gmail drafts. The agent checks approved writes by reading back the created objects. On December 1, Arjun completed this workflow for all three tools in the connected UI. **Approved Trello cards** lists reviewed cards across saved meetings. Execution repairs that change reviewed details require renewed approval.
 
-An LLM agent that turns speaker-labeled meeting transcripts into real,
-verified follow-up actions in Google Calendar and Trello (Gmail drafts as
-a stretch goal) — built next to, and benchmarked against, a rule-based
-baseline (B0) and a single-call LLM baseline (B1).
+Open **Evaluation** for the November 4 two-dataset poster comparison. The page also provides the archived scores and an expandable pilot table. See the [poster materials](docs/poster/README.md), [historical planning handoff](docs/final_demo_handoff.md) and [Milestone 2 checkpoint](HANDOFF.md).
 
-For the current checkpoint, verification limits, stakeholder video plan,
-and prioritized Milestone 2 work, start with [HANDOFF.md](HANDOFF.md).
 For the Milestone 2 report (architecture, evaluation, case study,
 failure analysis, stakeholder feedback, remaining work), see
 [MILESTONE2_REPORT.md](MILESTONE2_REPORT.md). Architecture diagram:
@@ -52,7 +34,7 @@ are smoke tests on one-person examples, not an accuracy benchmark:
 | Same Trello meeting ID and ledger, rerun | One completed action skipped, zero execution calls; not a general crash/retry guarantee |
 | Calendar rehearsal | Event created for November 8, 10:00–10:30 America/Phoenix; original run escalated because its response envelope was not parsed. After the parsing fix, a separate read-only check verified ID, title, start/end, and attendee. Description was shown for human review, not independently scored. |
 | Gmail full agent run, `arjun-gmail-live-01` | One draft created and read back; no sending. Its initial body described the task rather than presenting the agenda. |
-| Revised Gmail content, `arjun-gmail-content-preview-01` | Real-model run with mock tools generated a clean subject and all three requested agenda points; the run verified successfully. Revised content has not yet been tested in a new live Gmail write. |
+| Revised Gmail content, `arjun-gmail-content-preview-01` | Real-model run with mock tools generated a clean subject and all three requested agenda points; the run verified successfully. The December 1 live UI run subsequently verified a revised three-point draft. |
 | Automated suite | 314 tests pass, including the local UI, with fake model/service clients; no API keys or paid requests are needed for these tests |
 
 The adapters pin toolkit releases, handle observed response shapes, and use
@@ -126,9 +108,7 @@ explicit `--correct-due` flag updates only the existing card's deadline,
 after checking the other expected fields. Separate verification outputs
 do not rewrite a failed run's original report or ledger.
 
-Remaining work before a complete milestone submission includes broader
-reviewed labels and two-dataset comparisons, stakeholder follow-up, and
-live acceptance testing of the new UI. Live duplicate prevention remains best effort
+Independent second review of reference labels and a fresh evaluation of the December implementation remain open. Live duplicate prevention remains best effort
 after ambiguous remote writes, and extraction-index action IDs assume a
 stable candidate ordering. This is not a production reliability claim.
 

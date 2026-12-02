@@ -1,5 +1,7 @@
 # Group 30 final demo handoff
 
+**December 1 update.** The [live evidence](poster/session_evidence.md) documents the three approved writes. The November plan below also proposed a fourth rejection. The recorded live run covered three approvals, while the offline UI tests cover rejection. The evaluation page now opens the submitted poster results.
+
 Poster upload is due November 23 at 2:00 PM Arizona time. Submit one portrait
 24 × 36-inch PDF as `Group30_Poster.pdf`. The in-person poster session is
 December 2. Both team members attend. The [poster handoff](poster/README.md)
@@ -29,7 +31,7 @@ file to track the remaining implementation shown in the poster workflow.
   reviewer can approve, edit, or reject the revised proposal. An unchanged
   retry reuses the approval and the original action key.
 
-## Work before the final demo
+## Original acceptance plan
 
 | Priority | Proposed owner | Done when |
 | --- | --- | --- |

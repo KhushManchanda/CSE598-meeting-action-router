@@ -1,0 +1,32 @@
+{
+  "meeting_id": "ui-fbebc84b6c6e",
+  "tool_calls_used": 3,
+  "total_cost_usd": 0.00218565,
+  "escalated_count": 0,
+  "verified": [
+    {
+      "action_id": "ui-fbebc84b6c6e-1",
+      "task": "Prepare grader question list",
+      "readback": {
+        "title": "Prepare grader question list",
+        "due": "2026-12-03"
+      }
+    },
+    {
+      "action_id": "ui-fbebc84b6c6e-2",
+      "task": "Grader Q&A practice",
+      "readback": {
+        "title": "Grader Q&A practice",
+        "start": "2026-12-03T10:00:00",
+        "end": "2026-12-03T10:30:00"
+      }
+    },
+    {
+      "action_id": "ui-fbebc84b6c6e-3",
+      "task": "Grader Q&A notes",
+      "readback": {
+        "subject": "Grader Q&A notes"
+      }
+    }
+  ]
+}
