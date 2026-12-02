@@ -74,3 +74,13 @@ def test_evidence_quote_defaults_to_empty_string_if_missing():
     fake = _FakeLLMClient(LLMCallResult(content=None, tool_calls=_tool_call(candidates_json), model="gpt-4o-mini"))
     result = extract("transcript", llm_client=fake)
     assert result.candidates[0].evidence_quote == ""
+
+
+def test_quote_typography_is_recovered_only_from_its_cited_source():
+    from agent.extractor import _source_quote
+    from agent.ingestion import parse_transcript
+    turns = parse_transcript("A: Use the subject “Review agenda”.\nB: Agreed.")
+    quote = "Use the subject 'Review agenda'"
+    assert _source_quote(quote, turns, ["u1"]) == 'Use the subject “Review agenda”'
+    assert _source_quote(quote, turns, ["u2"]) == quote
+    assert _source_quote("Use the subject 'Other agenda'", turns, ["u1"]) == "Use the subject 'Other agenda'"

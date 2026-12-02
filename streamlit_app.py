@@ -368,6 +368,36 @@ def history_view():
 def evaluation_view():
     st.markdown('<div class="eyebrow">MEETING WORKSPACE / EVALUATION</div>', unsafe_allow_html=True)
     st.title("Compare the systems")
+    st.subheader("Action recall across two meeting datasets")
+    st.write("How many reference commitments did each system recover? Each cell shows matched actions divided by reference actions across that dataset.")
+    archive = ROOT / "docs/poster/milestone2_results.csv"
+    if archive.is_file():
+        with archive.open(newline="") as file:
+            rows = list(csv.DictReader(file))
+        comparison = []
+        for dataset, label in [("synthetic", "Synthetic meetings"), ("ami", "AMI excerpts")]:
+            records = [row for row in rows if row["dataset"] == dataset]
+            entry = {"Dataset": label, "Meetings": len({row["transcript_id"] for row in records})}
+            for system, name in [("b0", "Keyword rules"), ("b1", "Single model call"), ("a", "Full agent")]:
+                group = [row for row in records if row["system"] == system]
+                total = sum(int(row["n_gold"]) for row in group)
+                matched = sum(round(float(row["recall"]) * int(row["n_gold"])) for row in group)
+                entry[name] = f"{matched}/{total} ({matched / total:.1%})" if total else "Unavailable"
+            comparison.append(entry)
+        st.dataframe(comparison, hide_index=True, use_container_width=True)
+        st.caption("November 4 Milestone 2 evaluation · Same transcripts and reference labels across systems · Mock tools · gpt-4o-mini at temperature 0 for model calls · Automatic approval for the full agent.")
+        st.write("The single-call baseline recovered the most commitments on both datasets. The full agent assigned the correct owner on all 13 of its matches. Its escalations can reduce recall, including on tasks a person could resolve.")
+        st.caption("The archive includes one additional six-action meeting repeated three times. The table above uses only the two poster datasets. Reference labels await an independent second human review.")
+        st.download_button("Download poster benchmark data", archive.read_bytes(), file_name=archive.name, mime="text/csv")
+    else:
+        st.warning("The archived poster benchmark is unavailable.")
+    st.subheader("December 1 live walkthrough")
+    st.write("One meeting produced three approved and verified outputs on connected accounts: a Trello card, a Calendar event and a Gmail draft. This checks the live workflow. The table above measures recovery of commitments across meetings.")
+    with st.expander("Explore the earlier pilot and individual runs"):
+        pilot_evaluation()
+
+
+def pilot_evaluation():
     st.write("Saved results for B0, B1, the full agent, and ablations. This page does not run experiments.")
     path = ROOT / "results/results.csv"
     if not path.exists():

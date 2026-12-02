@@ -58,3 +58,8 @@ def test_end_of_day_resolves_to_the_meeting_date():
 def test_other_same_day_phrasings_resolve_to_the_meeting_date():
     for expr in ["this afternoon", "this morning", "this evening", "tonight", "later today"]:
         assert resolve_date(expr, MEETING_DATE) == MEETING_DATE
+
+
+def test_calendar_day_with_clock_interval():
+    assert resolve_date("December 2, 2026, from 10:00 to 10:30 AM Phoenix time", "2026-12-01") == "2026-12-02"
+    assert resolve_date("next week from 10:00 to 10:30 AM", "2026-12-01") is None

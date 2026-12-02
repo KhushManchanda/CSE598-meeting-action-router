@@ -57,12 +57,23 @@ _SAME_DAY_RE = re.compile(
 )
 
 
+# A scheduling phrase can contain a calendar day followed by a clock interval.
+_CLOCK = r"(?:[01]?\d|2[0-3]):[0-5]\d(?:\s*[ap]m)?"
+_DAY_WITH_SLOT = re.compile(
+    rf"(.+?)\s*,?\s+(?:from\s+)?{_CLOCK}\s*(?:to|[-–])\s*{_CLOCK}"
+    r"(?:\s+[A-Za-z/]+(?:\s+time)?)?\s*", re.IGNORECASE,
+)
+
+
 def resolve_date(expression: str, meeting_date: str, timezone: str = "UTC") -> Optional[str]:
     """Returns an ISO-8601 date string on or after meeting_date, or None
     if `expression` is too vague to resolve confidently. `timezone` is
     accepted for interface parity with the spec but unused: every date
     this project resolves is a calendar date, not a timestamp."""
     text = expression.strip()
+    slot = _DAY_WITH_SLOT.fullmatch(text)
+    if slot:
+        text = slot.group(1).rstrip(", ")
     if not text:
         return None
     if any(p.match(text) for p in _AMBIGUOUS_PATTERNS):

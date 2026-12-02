@@ -34,7 +34,7 @@ def test_active_email_drafting_prompts_load_separately_from_historical_versions(
     from agent.resolver import PROMPT_NAME
     from agent.validator import GROUNDING_PROMPT_NAME
 
-    assert PROMPT_NAME == "resolver_v2"
-    assert GROUNDING_PROMPT_NAME == "validator_grounding_v2"
+    assert PROMPT_NAME == "resolver_v3"
+    assert GROUNDING_PROMPT_NAME == "validator_grounding_v3"
     assert prompt_hash(PROMPT_NAME) != prompt_hash("resolver_v1")
     assert prompt_hash(GROUNDING_PROMPT_NAME) != prompt_hash("validator_grounding_v1")

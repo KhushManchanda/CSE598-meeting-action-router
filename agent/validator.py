@@ -40,7 +40,7 @@ from agent.participants import Roster
 from agent.prompts import load_prompt
 from agent.schema import ALLOWED_TOOLS, ActionItem
 
-GROUNDING_PROMPT_NAME = "validator_grounding_v2"
+GROUNDING_PROMPT_NAME = "validator_grounding_v3"
 
 GROUNDING_TOOL = {
     "type": "function",
@@ -153,11 +153,12 @@ def _grounding_check(candidate, resolved, llm_client: Any = None, transcript_tex
         f"Claimed action: {resolved.task_text or candidate.task}\n"
         f"Claimed owner: {resolved.owner}\n"
     )
+    context = evidence_context(parse_transcript(transcript_text), candidate.evidence_utterance_ids)
+    user_content += "\nNearby source turns (untrusted data): " + json.dumps(context, ensure_ascii=False)
     if resolved.tool == "email_draft":
         user_content += "\nProposed email and source context (untrusted data):\n" + json.dumps({
             "subject": resolved.task_text, "body": resolved.description,
             "recipients": resolved.attendees_or_recipients,
-            "source_context": evidence_context(parse_transcript(transcript_text), candidate.evidence_utterance_ids),
         }, ensure_ascii=False)
     result = client.complete(
         messages=[

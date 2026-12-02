@@ -40,7 +40,7 @@ from agent.llm import LLMCallResult, LLMClient
 from agent.participants import Roster
 from agent.prompts import load_prompt
 
-PROMPT_NAME = "resolver_v2"
+PROMPT_NAME = "resolver_v3"
 
 MAX_TOOL_ITERATIONS = 6
 DEFAULT_CONTEXT_WINDOW = 2

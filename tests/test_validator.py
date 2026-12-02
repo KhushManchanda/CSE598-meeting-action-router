@@ -201,3 +201,14 @@ def test_email_grounding_sees_body_and_source_details_and_can_reject_omissions()
                       llm_client=Critic(False, "Body describes emailing but omits the requested review steps"))
     assert not result.passed
     assert "omits" in result.errors[0]
+
+
+def test_task_grounding_receives_delegation_and_acceptance():
+    source = "Priya: Marcus, please prepare the checklist.\nMarcus: Yes, I will take it."
+    candidate = _candidate(evidence_quote="prepare the checklist", evidence_utterance_ids=["u1"])
+    class Critic(_FakeGroundingClient):
+        def complete(self, messages, **kwargs):
+            assert "Marcus, please prepare the checklist" in messages[1]["content"]
+            assert "Yes, I will take it" in messages[1]["content"]
+            return super().complete(messages, **kwargs)
+    assert validate(candidate, _resolved(), MEETING_DATE, ROSTER, source, llm_client=Critic(True)).passed

@@ -116,8 +116,24 @@ def build_messages(transcript_text: str) -> tuple[list[dict], list[Utterance]]:
     return messages, utterances
 
 
+# Match typographic quote variants only, then keep the original source characters.
+_QUOTE_MARKS = str.maketrans(dict.fromkeys("'‘’“”", '"'))
+
+
+def _source_quote(quote, utterances, evidence_ids):
+    if not quote:
+        return quote
+    needle = quote.translate(_QUOTE_MARKS)
+    for turn in utterances:
+        if turn.id in evidence_ids:
+            offset = turn.text.translate(_QUOTE_MARKS).find(needle)
+            if offset >= 0:
+                return turn.text[offset:offset + len(quote)]
+    return quote
+
+
 def extract(transcript_text: str, llm_client: Any = None) -> ExtractionResult:
-    messages, _utterances = build_messages(transcript_text)
+    messages, utterances = build_messages(transcript_text)
     client = llm_client or LLMClient(model=LLM_MODEL, temperature=LLM_TEMPERATURE)
     result = client.complete(
         messages=messages,
@@ -134,13 +150,14 @@ def extract(transcript_text: str, llm_client: Any = None) -> ExtractionResult:
         except json.JSONDecodeError:
             continue
         for raw in args.get("candidates", []):
+            evidence_ids = raw.get("evidence_utterance_ids") or []
             candidates.append(
                 Candidate(
                     task=raw.get("task", ""),
                     raw_owner_mention=raw.get("raw_owner_mention"),
                     raw_due_mention=raw.get("raw_due_mention"),
-                    evidence_quote=raw.get("evidence_quote", ""),
-                    evidence_utterance_ids=raw.get("evidence_utterance_ids") or [],
+                    evidence_quote=_source_quote(raw.get("evidence_quote", ""), utterances, evidence_ids),
+                    evidence_utterance_ids=evidence_ids,
                 )
             )
 

@@ -194,3 +194,14 @@ def test_repair_reopens_form_with_new_values_and_blocks_stale_approval(tmp_path)
     finally:
         controller.cancel()
         controller._thread.join(timeout=3)
+
+
+def test_evaluation_opens_with_both_poster_datasets():
+    at = app()
+    at.session_state["workspace_nav"] = "Evaluation"
+    at.run()
+    assert not at.exception
+    rows = at.dataframe[0].value.to_dict("records")
+    assert [(row["Meetings"], row["Keyword rules"], row["Single model call"], row["Full agent"])
+            for row in rows] == [(8, "11/23 (47.8%)", "18/23 (78.3%)", "9/23 (39.1%)"),
+                                 (7, "8/22 (36.4%)", "15/22 (68.2%)", "4/22 (18.2%)")]
