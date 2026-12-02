@@ -1,5 +1,16 @@
 # Meeting Action-Item Router
 
+## Final poster session and contributions
+
+The presentation build is on `master` at [bf2c5ed](https://github.com/KhushManchanda/CSE598-meeting-action-router/commit/bf2c5ed). The
+[poster-session evidence](docs/poster/session_evidence.md) traces a real
+meeting to its verified Trello card and reproduces the submitted poster's comparison.
+
+| Student | GitHub username | Specific contributions | Supporting evidence |
+| --- | --- | --- | --- |
+| Arjun Ranjan | [aranja15](https://github.com/aranja15) | Fixed live integrations and grounded draft content, built the meeting review UI, and added cross-meeting Trello cards and renewed approval for changed repairs. | [Live integration fixes](https://github.com/KhushManchanda/CSE598-meeting-action-router/commit/0565c96), [initial UI](https://github.com/KhushManchanda/CSE598-meeting-action-router/commit/b326fda), [cards and approval](https://github.com/KhushManchanda/CSE598-meeting-action-router/commit/67f0ce6), [connected workspace](https://github.com/KhushManchanda/CSE598-meeting-action-router/commit/bf2c5ed) |
+| Khush Manchanda | [KhushManchanda](https://github.com/KhushManchanda) | Added synthetic and AMI evaluation data, implemented the evaluation runner and ablation comparisons, reviewed reference labels, and fixed a date-resolution gap. | [Data and label tooling](https://github.com/KhushManchanda/CSE598-meeting-action-router/commit/e831799), [evaluation runner](https://github.com/KhushManchanda/CSE598-meeting-action-router/commit/f07a67c), [label review and date fix](https://github.com/KhushManchanda/CSE598-meeting-action-router/commit/bc05777), [architecture and milestone documentation](https://github.com/KhushManchanda/CSE598-meeting-action-router/commit/51e80f7) |
+
 ## December 2 final demo
 
 The Milestone 2 checkpoint includes transcript extraction, evidence-backed
